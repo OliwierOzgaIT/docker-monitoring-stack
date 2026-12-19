@@ -6,43 +6,41 @@ volumes:
   prometheus_data:
   grafana_data:
 
+# Ports are published only on 127.0.0.1, so other devices on the network cannot open them.
 services:
   prometheus:
-    image: prom/prometheus:v2.47.0
-    container_name: prometheus
+    image: prom/prometheus:v3.13.7
     ports:
-      - "9090:9090"
+      - "127.0.0.1:9090:9090"
     volumes:
-      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus_data:/prometheus
     command:
       - '--config.file=/etc/prometheus/prometheus.yml'
       - '--storage.tsdb.path=/prometheus'
-      - '--web.enable-lifecycle'
     networks:
       - monitoring
     restart: unless-stopped
 
+  # No ports: only Prometheus reads it, inside the monitoring network.
   node-exporter:
-    image: prom/node-exporter:v1.6.1
-    container_name: node-exporter
-    ports:
-      - "9100:9100"
+    image: prom/node-exporter:v1.13.1
     networks:
       - monitoring
     restart: unless-stopped
 
   grafana:
-    image: grafana/grafana:10.1.0
-    container_name: grafana
+    image: grafana/grafana:13.4.0
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     environment:
-      - GF_SECURITY_ADMIN_USER=${GRAFANA_USER}
-      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD}
+      - GF_SECURITY_ADMIN_USER=${GRAFANA_USER:-admin}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:?create .env first, see README}
+      - GF_USERS_ALLOW_SIGN_UP=false
+      - GF_AUTH_ANONYMOUS_ENABLED=false
     volumes:
       - grafana_data:/var/lib/grafana
-      - ./grafana/provisioning:/etc/grafana/provisioning
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
     networks:
       - monitoring
     depends_on:
